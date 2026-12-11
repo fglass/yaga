@@ -1,5 +1,4 @@
 import { Linking } from "react-native";
-import * as AuthSession from "expo-auth-session";
 import Constants from "expo-constants";
 import { CompletedWorkout } from "../types";
 import {
@@ -14,6 +13,7 @@ import {
     loadStravaToken,
     saveStravaToken,
 } from "./stravaAuthStorage";
+import { getStravaRedirectUri, matchesStravaRedirect } from "./stravaRedirect";
 
 const STRAVA_AUTH_SCOPE = ["activity:write", "read"];
 const STRAVA_APP_AUTH_URL = "strava://oauth/mobile/authorize";
@@ -115,7 +115,7 @@ export const openStravaActivity = async (
 
 export const getAccessToken = async (): Promise<string | null> => {
     const config = getStravaConfig();
-    if (!config.clientId || !config.clientSecret || !config.redirectScheme) {
+    if (!config.clientId || !config.clientSecret) {
         console.warn("Strava config missing; skipping upload");
         return null;
     }
@@ -163,10 +163,7 @@ const authenticateStrava = async (
     config: StravaConfig
 ): Promise<{ code: string } | null> => {
     const state = generateGuid();
-    const redirectUri = AuthSession.makeRedirectUri({
-        scheme: config.redirectScheme,
-        path: "com.expench.yaga/redirect",
-    });
+    const redirectUri = getStravaRedirectUri();
 
     const authParams = new URLSearchParams({
         client_id: config.clientId,
@@ -186,17 +183,21 @@ const authenticateStrava = async (
         return null;
     }
 
-    const redirectUrl = await openStravaApp(appAuthUrl, config.redirectScheme);
+    const redirectUrl = await openStravaApp(appAuthUrl, redirectUri);
 
     if (!redirectUrl) {
         return null;
     }
 
     const params = parseUrlParams(redirectUrl);
-    if (!params.code || (params.state && params.state !== state)) {
-        if (params.error) {
-            console.warn("Strava auth error", params.error);
-        }
+    if (params.error) {
+        console.warn("Strava auth error", params.error);
+        return null;
+    }
+    if (!params.code || params.state !== state) {
+        console.warn(
+            "Strava authorization callback is missing a code or has invalid state"
+        );
         return null;
     }
 
@@ -205,11 +206,11 @@ const authenticateStrava = async (
 
 const openStravaApp = async (
     authUrl: string,
-    redirectScheme: string
+    redirectUri: string
 ): Promise<string | null> => {
     return waitForRedirect(async () => {
         await Linking.openURL(authUrl);
-    }, redirectScheme);
+    }, redirectUri);
 };
 
 const exchangeStravaCode = async (
@@ -254,7 +255,11 @@ const requestStravaToken = async (
 
         if (!response.ok) {
             const error = await safeJson(response);
-            console.warn("Strava token exchange failed", error);
+            console.warn(
+                "Strava token exchange failed",
+                response.status,
+                error
+            );
             return null;
         }
 
@@ -324,16 +329,12 @@ const getStravaConfig = (): StravaConfig => {
     const clientId = String(extra.stravaClientId ?? "");
     // TODO: Remove from git and client binary
     const clientSecret = String(extra.stravaClientSecret ?? "");
-    const redirectScheme = String(
-        extra.stravaRedirectScheme ?? "com.expench.yaga.development"
-    );
-
-    return { clientId, clientSecret, redirectScheme };
+    return { clientId, clientSecret };
 };
 
 const waitForRedirect = async (
     openAuth: () => Promise<void>,
-    redirectScheme: string
+    redirectUri: string
 ): Promise<string | null> => {
     return new Promise((resolve) => {
         let settled = false;
@@ -342,12 +343,15 @@ const waitForRedirect = async (
             if (!settled) {
                 settled = true;
                 subscription?.remove();
+                console.warn(
+                    "Timed out waiting for the Strava authorization callback"
+                );
                 resolve(null);
             }
         }, STRAVA_AUTH_REDIRECT_TIMEOUT_MS);
 
         const handler = ({ url }: { url: string }) => {
-            if (!url || !url.startsWith(`${redirectScheme}://`)) {
+            if (!url || !matchesStravaRedirect(url, redirectUri)) {
                 return;
             }
 

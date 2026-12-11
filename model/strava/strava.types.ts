@@ -1,7 +1,6 @@
 export interface StravaConfig {
     clientId: string;
     clientSecret: string;
-    redirectScheme: string;
 }
 
 export interface StravaActivityPayload {
