@@ -1,11 +1,7 @@
 import { Linking } from "react-native";
 import Constants from "expo-constants";
 import { CompletedWorkout } from "../types";
-import {
-    StravaActivityPayload,
-    StravaConfig,
-    StravaToken,
-} from "./strava.types";
+import { StravaConfig, StravaToken } from "./strava.types";
 import { fetchWithTimeout, getWorkoutDurationSeconds } from "../../utils/util";
 import { generateGuid } from "../../utils/guid";
 import {
@@ -54,15 +50,15 @@ export const logStravaWorkout = async (
         workout.endTimestamp
     );
     const distanceMeters = Math.max(0, workout.distance * 1000);
-    const payload: StravaActivityPayload = {
+    const form = new URLSearchParams({
         name: "Indoor Run",
         type: "Run",
         sport_type: "Run",
         start_date_local: formatStravaLocalTimestamp(workout.startTimestamp),
-        elapsed_time: Math.max(1, durationSeconds),
+        elapsed_time: String(Math.max(1, durationSeconds)),
         description: "Logged by Yaga 💨",
-        distance: distanceMeters,
-    };
+        distance: String(distanceMeters),
+    });
 
     try {
         const response = await fetchWithTimeout(
@@ -71,9 +67,9 @@ export const logStravaWorkout = async (
                 method: "POST",
                 headers: {
                     Authorization: `Bearer ${accessToken}`,
-                    "Content-Type": "application/json",
+                    "Content-Type": "application/x-www-form-urlencoded",
                 },
-                body: JSON.stringify(payload),
+                body: form.toString(),
             },
             STRAVA_REQUEST_TIMEOUT_MS
         );
@@ -293,11 +289,16 @@ const requestStravaToken = async (
 
 const formatStravaLocalTimestamp = (timestamp: number): string => {
     const date = new Date(timestamp);
-    const offsetMs = date.getTimezoneOffset() * 60_000;
-
-    return new Date(timestamp - offsetMs)
+    const offsetMinutes = -date.getTimezoneOffset();
+    const absoluteOffset = Math.abs(offsetMinutes);
+    const hours = String(Math.floor(absoluteOffset / 60)).padStart(2, "0");
+    const minutes = String(absoluteOffset % 60).padStart(2, "0");
+    const sign = offsetMinutes < 0 ? "-" : "+";
+    const localTime = new Date(timestamp + offsetMinutes * 60_000)
         .toISOString()
-        .replace(/\.\d{3}Z$/, "Z");
+        .slice(0, -5);
+
+    return `${localTime}${sign}${hours}:${minutes}`;
 };
 
 const isTokenValid = (token: StravaToken | null): boolean => {
