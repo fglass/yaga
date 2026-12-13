@@ -1,7 +1,6 @@
 import React from "react";
 import * as Haptics from "expo-haptics";
-import { useCompletedWorkouts } from "../../model/database";
-import { useAppleHealthWorkouts } from "../../model/health/health.hooks";
+import { useWorkoutsForDisplay } from "../../model/health/health.hooks";
 import { dedupeWorkoutsByStart, parseWorkoutTimestamp } from "../../utils/util";
 
 export const useHomeViewModel = () => {
@@ -9,9 +8,8 @@ export const useHomeViewModel = () => {
         "distance" | "count"
     >("distance");
 
-    const completedWorkouts = useCompletedWorkouts();
-    const { workouts: appleHealthWorkouts, isLoading: isAppleHealthLoading } =
-        useAppleHealthWorkouts();
+    const { completedWorkouts, appleHealthWorkouts, isAppleHealthLoading } =
+        useWorkoutsForDisplay();
 
     const { strengthWorkouts, runningWorkouts } = React.useMemo(() => {
         const localWorkouts = completedWorkouts.map((workout) => {

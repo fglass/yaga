@@ -218,6 +218,51 @@ export const isAppleHealthImportedWorkout = (
     workout: CompletedWorkout
 ): boolean => workout.metadata?.importedBy === APPLE_HEALTH_IMPORTED_BY;
 
+export const filterDuplicateHealthRuns = (
+    completed: CompletedWorkout[],
+    health: AppleHealthWorkout[]
+) => {
+    const localRuns = completed
+        .filter((run) => run.type === "run" && !run.metadata?.importedBy)
+        .map(runMetrics)
+        .filter(({ duration, meters }) => duration > 0 && meters > 0);
+
+    function keepHealthRun(run: CompletedWorkout) {
+        const { start, duration, meters } = runMetrics(run);
+        if (duration <= 0 || meters <= 0) return true;
+
+        const matches = localRuns.filter(
+            (local) =>
+                Math.abs(local.start - start) <= 6 * 60 * 60 * 1000 &&
+                Math.abs(local.duration - duration) <= 10_000 &&
+                Math.abs(local.meters - meters) <= 10
+        );
+        return matches.length !== 1;
+    }
+
+    return {
+        completedWorkouts: completed.filter(
+            (run) =>
+                run.type !== "run" ||
+                !isAppleHealthImportedWorkout(run) ||
+                keepHealthRun(run)
+        ),
+        appleHealthWorkouts: health.filter(
+            (run) =>
+                run.workoutType !== "run" ||
+                keepHealthRun(asCompletedRunWorkout(run))
+        ),
+    };
+};
+
+function runMetrics(run: CompletedWorkout) {
+    return {
+        start: run.startTimestamp,
+        duration: run.endTimestamp - run.startTimestamp,
+        meters: (run.distance ?? 0) * 1000,
+    };
+}
+
 const getRunDistance = async (
     proxy: WorkoutProxyItem,
     activityType: WorkoutActivityType

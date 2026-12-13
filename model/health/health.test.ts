@@ -1,4 +1,4 @@
-import { fetchAppleHealthWorkouts, syncAppleHealthRunsToDatabase } from "./health";
+import { fetchAppleHealthWorkouts, filterDuplicateHealthRuns, syncAppleHealthRunsToDatabase } from "./health";
 import type { AppleHealthWorkout, CompletedWorkout } from "../types";
 import {
     queryWorkoutSamples,
@@ -365,3 +365,57 @@ function healthRunFactory(id: string): AppleHealthWorkout {
         distance: 10,
     };
 }
+
+describe("filterDuplicateHealthRuns", () => {
+    const health = healthRunFactory("health");
+    const local: CompletedWorkout = {
+        id: "local",
+        name: "Treadmill",
+        notes: "",
+        exercises: [],
+        metadata: {},
+        type: "run",
+        startTimestamp: health.startDate.getTime() - 6 * 3600_000,
+        endTimestamp: health.endDate.getTime() - 6 * 3600_000 - 10_000,
+        distance: 9.99,
+    };
+
+    it("prefers the original over saved and live copies at all three limits", () => {
+        const saved = {
+            ...local,
+            id: "apple-health:health",
+            metadata: { importedBy: "apple-health" },
+            distance: health.distance,
+            startTimestamp: health.startDate.getTime(),
+            endTimestamp: health.endDate.getTime(),
+        };
+        expect(filterDuplicateHealthRuns([saved, local], [health])).toEqual({
+            completedWorkouts: [local],
+            appleHealthWorkouts: [],
+        });
+    });
+
+    it.each([
+        { ...local, startTimestamp: local.startTimestamp - 1 },
+        { ...local, endTimestamp: local.endTimestamp - 1 },
+        { ...local, distance: 9.9899 },
+        { ...local, distance: undefined },
+    ])("keeps a Health run outside the matching criteria", (candidate) => {
+        expect(
+            filterDuplicateHealthRuns([candidate], [health]).appleHealthWorkouts
+        ).toEqual([health]);
+    });
+
+    it("keeps an ambiguous Health run", () => {
+        const other = {
+            ...local,
+            id: "other",
+            startTimestamp: local.startTimestamp + 60_000,
+            endTimestamp: local.endTimestamp + 60_000,
+        };
+        expect(
+            filterDuplicateHealthRuns([local, other], [health])
+                .appleHealthWorkouts
+        ).toEqual([health]);
+    });
+});

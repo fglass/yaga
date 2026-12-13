@@ -1,8 +1,9 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { QueryKey } from "../database";
+import { QueryKey, useCompletedWorkouts } from "../database";
 import {
+    filterDuplicateHealthRuns,
     ensureHealthKit,
     fetchAppleHealthWorkouts,
     getHealthLoggingEnabled,
@@ -61,4 +62,14 @@ export const useAppleHealthWorkouts = (): HealthWorkoutResult => {
         isAvailable: data?.isAvailable ?? false,
         isLoading,
     };
+};
+
+export const useWorkoutsForDisplay = () => {
+    const completed = useCompletedWorkouts();
+    const { workouts, isLoading } = useAppleHealthWorkouts();
+    const filtered = React.useMemo(
+        () => filterDuplicateHealthRuns(completed, workouts),
+        [completed, workouts]
+    );
+    return { ...filtered, isAppleHealthLoading: isLoading };
 };

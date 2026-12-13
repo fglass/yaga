@@ -1,8 +1,8 @@
 import React from "react";
 import * as Haptics from "expo-haptics";
 import { Alert } from "react-native";
-import { useCompletedWorkouts, useDatabaseWriter } from "../../model/database";
-import { useAppleHealthWorkouts } from "../../model/health/health.hooks";
+import { useDatabaseWriter } from "../../model/database";
+import { useWorkoutsForDisplay } from "../../model/health/health.hooks";
 import { AppleHealthWorkout, CompletedWorkout } from "../../model/types";
 import {
     getStravaLoggingEnabled,
@@ -39,9 +39,8 @@ interface ViewModel {
 }
 
 export const useHistoryViewModel = (props: Props): ViewModel => {
-    const completedWorkouts = useCompletedWorkouts();
-    const { workouts: appleHealthWorkouts, isLoading: isAppleHealthLoading } =
-        useAppleHealthWorkouts();
+    const { completedWorkouts, appleHealthWorkouts, isAppleHealthLoading } =
+        useWorkoutsForDisplay();
     const { deleteCompletedWorkout, completeWorkout } = useDatabaseWriter();
 
     const combinedHistory = React.useMemo<HistoryItem[]>(() => {
