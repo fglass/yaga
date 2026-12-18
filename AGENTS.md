@@ -49,7 +49,7 @@ Always set an explicit timeout for outbound requests.
 
 ## Verification
 
--   Use the `ios-simulator-skill` to verify UI changes on the iOS simulator.
+-   Use the `ios-simulator-skill` to verify UI changes only when an iOS simulator is already booted or the user explicitly requests simulator verification. Otherwise, skip simulator verification and do not boot a simulator or start Metro for it.
     -   For simulator launch/automation, use the iOS `bundleIdentifier` (`com.expench.yaga.development`).
     -   If a helper script reports that no simulator is booted or that the app is not installed, verify with direct `xcrun simctl` commands against the explicit booted UDID before concluding that the app is unavailable.
     -   If sandboxed simulator checks fail with `CoreSimulatorService` or similar connection errors, rerun the required `xcrun simctl` checks with escalation instead of treating the result as authoritative.

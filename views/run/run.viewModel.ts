@@ -10,6 +10,7 @@ import {
     computeRunDistance,
     DistanceUnit,
     formatRunDistance,
+    formatRunPace,
 } from "./run.calculations";
 
 interface Props {
@@ -30,7 +31,7 @@ interface ViewModel {
     displayDistance: string;
     distanceUnit: DistanceUnit;
     onToggleDistanceUnit: () => void;
-    pacePerKm: string;
+    displayPace: string;
     canToggleRun: boolean;
     onAdjustSpeed: (delta: number) => void;
     onToggleRun: () => void;
@@ -180,9 +181,6 @@ export const useRunViewModel = (props: Props): ViewModel => {
     const distanceKm = computeDistance(elapsedSeconds, speedKmh);
     distanceKmRef.current = distanceKm;
 
-    const pacePerKm =
-        speedKmh && speedKmh > 0 ? formatPace(3600 / speedKmh) : "—";
-
     useEffect(() => {
         saveActiveWorkout({
             ...run,
@@ -305,7 +303,7 @@ export const useRunViewModel = (props: Props): ViewModel => {
         displayDistance: formatRunDistance(distanceKm, distanceUnit),
         distanceUnit,
         onToggleDistanceUnit,
-        pacePerKm,
+        displayPace: formatRunPace(speedKmh, distanceUnit),
         onAdjustSpeed,
         onToggleRun,
         onFinishRun,
@@ -395,14 +393,6 @@ const useRunTimer = (): RunTimer => {
         resume,
         getElapsedSeconds,
     };
-};
-
-const formatPace = (secondsPerKm: number): string => {
-    const minutes = Math.floor(secondsPerKm / 60);
-    const seconds = Math.round(secondsPerKm % 60);
-    return `${minutes.toString().padStart(2, "0")}:${seconds
-        .toString()
-        .padStart(2, "0")} /km`;
 };
 
 const formatSpeed = (speed: number): string =>

@@ -37,7 +37,7 @@ const RunView = (props: Props) => {
                     <View style={styles.inlineStat}>
                         <Text style={styles.inlineStatLabel}>Pace</Text>
                         <Text style={styles.inlineStatValue}>
-                            {vm.pacePerKm.replace("/km", "")}
+                            {vm.displayPace}
                         </Text>
                     </View>
                 </View>
