@@ -6,9 +6,15 @@ import React, {
     useRef,
     useState,
 } from "react";
+import { AppState } from "react-native";
+import { useActiveWorkout } from "../database";
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 
 const DEFAULT_REST_DURATION_S = 90;
 const MIN_REST_DURATION_S = 30;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const ding = require("../../assets/rest-finished.wav");
+const MAX_DELAY_MS = 1000;
 
 export type RestTimerState = {
     endTimeMs: number | null;
@@ -39,7 +45,15 @@ const getRemainingRestTimeS = (state: RestTimerState, nowMs: number) => {
 
 export const RestTimerProvider = ({ children }: { children: React.ReactNode }) => {
     const stateRef = useRef<Record<string, RestTimerState>>({});
-    const [, setVersion] = useState(0);
+    const [timers, setTimers] = useState(stateRef.current);
+    const { activeWorkout } = useActiveWorkout();
+
+    useRestTimerSound({
+        endTimeMs:
+            activeWorkout && activeWorkout.type !== "run"
+                ? timers[activeWorkout.id]?.endTimeMs ?? null
+                : null,
+    });
 
     const getTimerState = useCallback((workoutId: string): RestTimerState => {
         return stateRef.current[workoutId] ?? getDefaultState();
@@ -50,7 +64,7 @@ export const RestTimerProvider = ({ children }: { children: React.ReactNode }) =
             ...stateRef.current,
             [workoutId]: state,
         };
-        setVersion((prev) => prev + 1);
+        setTimers(stateRef.current);
     }, []);
 
     const clearTimerState = useCallback((workoutId: string) => {
@@ -61,7 +75,7 @@ export const RestTimerProvider = ({ children }: { children: React.ReactNode }) =
         const nextState = { ...stateRef.current };
         delete nextState[workoutId];
         stateRef.current = nextState;
-        setVersion((prev) => prev + 1);
+        setTimers(stateRef.current);
     }, []);
 
     const value = useMemo(
@@ -170,5 +184,54 @@ export const useRestTimer = (params: {
         clearRestTimerState: useCallback(() => {
             clearTimerState(workoutId);
         }, [clearTimerState, workoutId]),
+    };
+};
+
+const useRestTimerSound = ({ endTimeMs }: { endTimeMs: number | null }) => {
+    const player = useAudioPlayer(ding);
+
+    React.useEffect(() => {
+        if (endTimeMs == null) return;
+
+        const ready = setAudioModeAsync({
+            playsInSilentMode: true,
+            shouldPlayInBackground: true,
+            interruptionMode: "mixWithOthers",
+        }).catch((error) => {
+            console.warn("Could not configure rest timer audio", error);
+        });
+
+        return scheduleRestSound(endTimeMs, async (isCurrent) => {
+            try {
+                await ready;
+                if (!isCurrent()) return;
+                await player.seekTo(0);
+                if (isCurrent() && AppState.currentState === "active") {
+                    player.play();
+                }
+            } catch (error) {
+                console.warn("Could not play rest timer sound", error);
+            }
+        });
+    }, [endTimeMs, player]);
+};
+
+const scheduleRestSound = (
+    endTimeMs: number,
+    play: (isCurrent: () => boolean) => void
+) => {
+    const delay = endTimeMs - Date.now();
+    if (delay <= 0) return;
+
+    // iOS may defer the timeout until the phone is unlocked
+    let cancelled = false;
+    const isCurrent = () => !cancelled && Date.now() - endTimeMs <= MAX_DELAY_MS;
+    const timeout = setTimeout(() => {
+        if (isCurrent()) play(isCurrent);
+    }, delay);
+
+    return () => {
+        cancelled = true;
+        clearTimeout(timeout);
     };
 };

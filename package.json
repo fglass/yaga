@@ -20,6 +20,7 @@
     "@types/react": "~19.2.10",
     "expo": "~55.0.32",
     "expo-asset": "~55.0.20",
+    "expo-audio": "~55.0.18",
     "expo-auth-session": "~55.0.19",
     "expo-blur": "~55.0.18",
     "expo-constants": "~55.0.17",

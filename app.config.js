@@ -58,7 +58,7 @@ module.exports = ({ config }) => {
             stravaRedirectScheme: "yaga",
         },
         owner: "expench",
-        runtimeVersion: "1.0.0",
+        runtimeVersion: "1.0.1",
         updates: {
             url: "https://u.expo.dev/572100b8-fd56-4bbd-8d90-8e3b754b4d98",
         },
@@ -71,8 +71,15 @@ module.exports = ({ config }) => {
                 },
             ],
             "expo-asset",
+            [
+                "expo-audio",
+                { microphonePermission: false, enableBackgroundPlayback: true },
+            ],
             "expo-font",
-            "expo-notifications",
+            [
+                "expo-notifications",
+                { sounds: ["./assets/rest-finished.wav"] },
+            ],
             "expo-sqlite",
             "expo-router",
             "expo-secure-store",

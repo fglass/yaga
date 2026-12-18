@@ -384,7 +384,7 @@ export const useWorkoutViewModel = (props: Props): WorkoutViewModel => {
                 await Notifications.scheduleNotificationAsync({
                     content: {
                         title: "🕛 Rest Finished",
-                        sound: true,
+                        sound: "rest-finished.wav",
                     },
                     trigger: {
                         type: Notifications.SchedulableTriggerInputTypes.DATE,
