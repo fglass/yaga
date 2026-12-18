@@ -6,7 +6,11 @@ import { withWarning } from "../../utils/util";
 import { generateGuid } from "../../utils/guid";
 import { logAppleHealthWorkout } from "../../model/health";
 import { getStravaLoggingEnabled, logStravaWorkout } from "../../model/strava";
-import { computeRunDistance } from "./run.calculations";
+import {
+    computeRunDistance,
+    DistanceUnit,
+    formatRunDistance,
+} from "./run.calculations";
 
 interface Props {
     initialRun: Workout;
@@ -23,7 +27,9 @@ interface ViewModel {
     hasStarted: boolean;
     isRunning: boolean;
     isPaused: boolean;
-    distanceKm: number;
+    displayDistance: string;
+    distanceUnit: DistanceUnit;
+    onToggleDistanceUnit: () => void;
     pacePerKm: string;
     canToggleRun: boolean;
     onAdjustSpeed: (delta: number) => void;
@@ -51,6 +57,12 @@ export const useRunViewModel = (props: Props): ViewModel => {
 
     const [speedKmh, setSpeedKmh] = useState<number>(initialSpeedKmh);
     const [speedInput, setSpeedInput] = useState(formatSpeed(initialSpeedKmh));
+
+    const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>("KM");
+    const onToggleDistanceUnit = () => {
+        setDistanceUnit((unit) => (unit === "KM" ? "MI" : "KM"));
+        Haptics.selectionAsync();
+    };
 
     const initialDistanceKm = props.initialRun.distance ?? 0;
     const distanceOffsetKmRef = useRef(initialDistanceKm);
@@ -290,7 +302,9 @@ export const useRunViewModel = (props: Props): ViewModel => {
         hasStarted,
         isRunning,
         isPaused,
-        distanceKm,
+        displayDistance: formatRunDistance(distanceKm, distanceUnit),
+        distanceUnit,
+        onToggleDistanceUnit,
         pacePerKm,
         onAdjustSpeed,
         onToggleRun,

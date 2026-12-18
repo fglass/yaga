@@ -27,3 +27,10 @@ export const computeRunDistance = ({
     );
     return distanceOffsetKm + (speedKmh * elapsedSinceAnchor) / 3600;
 };
+
+export type DistanceUnit = "KM" | "MI";
+
+const KM_PER_MILE = 1.609344;
+
+export const formatRunDistance = (distanceKm: number, unit: DistanceUnit) =>
+    (unit === "MI" ? distanceKm / KM_PER_MILE : distanceKm).toFixed(2);

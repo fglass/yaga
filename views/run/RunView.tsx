@@ -43,10 +43,21 @@ const RunView = (props: Props) => {
                 </View>
                 <View style={styles.distanceBlock}>
                     <Text style={styles.distanceValue}>
-                        {vm.distanceKm.toFixed(2)}
-                        {"\n"}
-                        <Text style={styles.distanceUnit}>KM</Text>
+                        {vm.displayDistance}
                     </Text>
+                    <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                            vm.distanceUnit === "KM"
+                                ? "Kilometers, switch to miles"
+                                : "Miles, switch to kilometers"
+                        }
+                        onPress={vm.onToggleDistanceUnit}
+                    >
+                        <Text style={styles.distanceUnit}>
+                            {vm.distanceUnit}
+                        </Text>
+                    </TouchableOpacity>
                 </View>
             </View>
 
