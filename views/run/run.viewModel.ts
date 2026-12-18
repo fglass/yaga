@@ -7,10 +7,12 @@ import { generateGuid } from "../../utils/guid";
 import { logAppleHealthWorkout } from "../../model/health";
 import { getStravaLoggingEnabled, logStravaWorkout } from "../../model/strava";
 import {
+    adjustRunSpeedKmh,
     computeRunDistance,
     DistanceUnit,
     formatRunDistance,
     formatRunPace,
+    formatRunSpeed,
 } from "./run.calculations";
 
 interface Props {
@@ -57,7 +59,6 @@ export const useRunViewModel = (props: Props): ViewModel => {
     const initialSpeedKmh = getInitialSpeedKmh(props.initialRun);
 
     const [speedKmh, setSpeedKmh] = useState<number>(initialSpeedKmh);
-    const [speedInput, setSpeedInput] = useState(formatSpeed(initialSpeedKmh));
 
     const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>("KM");
     const onToggleDistanceUnit = () => {
@@ -110,35 +111,18 @@ export const useRunViewModel = (props: Props): ViewModel => {
         [hasStarted, initialDistanceKm]
     );
 
-    const setSpeedValue = useCallback(
-        (value: number | undefined) => {
-            if (value == null || isNaN(value) || value <= 0) {
-                setSpeedInput("");
-                setSpeedKmh(DEFAULT_SPEED_KMH);
-                return;
-            }
-
+    const onAdjustSpeed = useCallback(
+        (delta: number) => {
             if (hasStarted) {
                 const distanceNow = computeDistance(elapsedSeconds, speedKmh);
                 distanceOffsetKmRef.current = distanceNow;
                 distanceAnchorElapsedSecondsRef.current = elapsedSeconds;
             }
 
-            const rounded = Math.round(value * 10) / 10;
-            setSpeedInput(formatSpeed(rounded));
-            setSpeedKmh(rounded);
-        },
-        [computeDistance, elapsedSeconds, hasStarted, speedKmh]
-    );
-
-    const onAdjustSpeed = useCallback(
-        (delta: number) => {
-            const current = speedKmh;
-            const next = Math.max(0, current + delta);
-            setSpeedValue(next);
+            setSpeedKmh(adjustRunSpeedKmh(speedKmh, distanceUnit, delta));
             Haptics.selectionAsync();
         },
-        [setSpeedValue, speedKmh]
+        [computeDistance, distanceUnit, elapsedSeconds, hasStarted, speedKmh]
     );
 
     const hasValidSpeed = speedKmh != null && speedKmh > 0;
@@ -292,7 +276,7 @@ export const useRunViewModel = (props: Props): ViewModel => {
 
     return {
         runName: run.name,
-        speedInput,
+        speedInput: formatRunSpeed(speedKmh, distanceUnit),
         durationSeconds: elapsedSeconds,
         canFinish,
         isFinishing,
@@ -394,6 +378,3 @@ const useRunTimer = (): RunTimer => {
         getElapsedSeconds,
     };
 };
-
-const formatSpeed = (speed: number): string =>
-    (Math.round(speed * 10) / 10).toFixed(1);
